@@ -1,2 +1,12 @@
-# gunshot-radar-files
-Files and content of the gunshot-radar website
+<div dir="rtl">
+
+# הקבצים והתוכן של אתר הפרויקט
+
+כאן נשמר מה שמעלים ומשנים דרך האתר: https://itayamrani1.github.io/gunshot-radar/
+
+- `content.json` - הטקסטים, השלבים ורשימת הקבצים.
+- `uploads` - הקבצים שהועלו.
+
+כל שינוי נשמר בהיסטוריה (Commits), ולכן אפשר להחזיר גם קובץ שנמחק.
+
+</div>
