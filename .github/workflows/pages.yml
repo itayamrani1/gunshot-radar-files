@@ -1,0 +1,79 @@
+# Makes page pictures of every uploaded Word, PowerPoint and PDF file, so the site can show them in small.
+# The script is kept inside this file on purpose: the edit link can change files here, but not workflows.
+name: Page pictures
+on:
+  push:
+    branches: [main]
+    paths: ['uploads/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pages
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install converters
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-impress libreoffice-math poppler-utils culmus fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-dejavu-core >/dev/null
+      - name: Convert
+        shell: python {0}
+        run: |
+          import json, os, pathlib, re, shutil, subprocess, sys, tempfile
+          UP, OUT, MAX = pathlib.Path('uploads'), pathlib.Path('pages'), 40
+          KINDS = {'.docx', '.doc', '.pptx', '.ppt', '.pdf'}
+          index = OUT / 'index.json'
+          have = json.loads(index.read_text()) if index.exists() else {}
+          files = {f'uploads/{f.name}': f for f in UP.glob('*') if f.is_file() and not f.is_symlink() and re.fullmatch(r'[\w.-]+', f.name) and f.suffix.lower() in KINDS}
+          for path in [p for p in have if p not in files]:
+              shutil.rmtree(OUT / pathlib.Path(path).name, ignore_errors=True)
+              del have[path]
+          for path, f in files.items():
+              if path in have:
+                  continue
+              try:
+                  with tempfile.TemporaryDirectory() as t:
+                      t = pathlib.Path(t)
+                      src = t / ('in' + f.suffix.lower())
+                      shutil.copy(f, src)
+                      if src.suffix != '.pdf':
+                          subprocess.run(['soffice', f'-env:UserInstallation=file://{t}/profile', '--headless', '--convert-to', 'pdf', '--outdir', str(t), str(src)], check=True, timeout=240, stdout=subprocess.DEVNULL)
+                      pdf = t / 'in.pdf'
+                      info = subprocess.run(['pdfinfo', str(pdf)], check=True, capture_output=True, text=True).stdout
+                      total = int(re.search(r'Pages:\s+(\d+)', info).group(1))
+                      w, h = map(float, re.search(r'Page size:\s+([\d.]+) x ([\d.]+)', info).groups())
+                      doc = h > w or f.suffix.lower() in {'.docx', '.doc'}
+                      subprocess.run(['pdftoppm', '-jpeg', '-jpegopt', 'quality=80', '-scale-to-x', '1200' if doc else '1600', '-scale-to-y', '-1', '-l', str(MAX), str(pdf), str(t / 'p')], check=True, timeout=240)
+                      made = sorted(t.glob('p-*.jpg'))
+                      d = OUT / f.name
+                      shutil.rmtree(d, ignore_errors=True)
+                      d.mkdir(parents=True)
+                      for i, m in enumerate(made, 1):
+                          shutil.copy(m, d / f'{i:02d}.jpg')
+                      have[path] = {'n': len(made), 'total': total, 'doc': doc}
+                      print(path, have[path])
+              except Exception as e:
+                  print('skipped', path, type(e).__name__, file=sys.stderr)
+          OUT.mkdir(exist_ok=True)
+          index.write_text(json.dumps(have, indent=1, sort_keys=True) + '\n')
+      - name: Save
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "page pictures"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A pages
+          git diff --cached --quiet && exit 0
+          git commit -qm "Page pictures"
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main && git push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main && exit 0
+            sleep 3
+          done
+          exit 1
