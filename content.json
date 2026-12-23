@@ -820,6 +820,23 @@
    "place": "אוניברסיטת אריאל",
    "team": "איתי עמרני ודורון הלפרט",
    "title": "פרויקט גמר: גילוי ירי במכ\"ם"
+  },
+  "files/hz0ab0ah": {
+   "stage": "model",
+   "row": "",
+   "name": "רקע_ומודל_מתמטי",
+   "kind": "word",
+   "note": "",
+   "created": 1798016500153,
+   "versions": [
+    {
+     "path": "uploads/xpt99q5p-3.docx",
+     "name": "רקע_ומודל_מתמטי_3_עמודים.docx",
+     "size": 126794,
+     "type": "application/octet-stream",
+     "at": 1798016500153
+    }
+   ]
   }
  }
 }
